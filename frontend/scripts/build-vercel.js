@@ -40,7 +40,7 @@ await writeFile(
         },
         { src: "^/api(?:/(.*))?$", dest: api + "/$1" },
         { handle: "filesystem" },
-        { src: "/assets/.*", status: 404 },
+        { src: "/(?:assets|website-media)/.*", status: 404 },
         { src: "/.*", dest: "/index.html" },
       ],
     },

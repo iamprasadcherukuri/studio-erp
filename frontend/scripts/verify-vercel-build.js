@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { resolveApiBase } from "../src/services/api-base.js";
+import { websiteStarter } from "../src/pages/website-starter.mjs";
 
 const api = resolveApiBase(process.env.VITE_API_URL);
 assert.ok(api.startsWith("https://"), "Provide the same HTTPS backend origin used to build the artifact");
@@ -17,6 +18,15 @@ for (const path of ["/public/website", "/customer-portal/status", "/health"]) {
 }
 const spaRoute = new RegExp(config.routes[spaIndex].src);
 assert.ok(["/website", "/customer", "/gallery-management"].every((path) => spaRoute.test(path)));
+const missingImageRoute = config.routes.slice(filesystemIndex + 1, spaIndex)
+  .find((route) => route.status === 404 && new RegExp(route.src).test("/website-media/missing.webp"));
+assert.ok(missingImageRoute, "Missing public images must return 404 before the SPA fallback");
+const starterImages = new Set(Object.values(websiteStarter).flatMap((block) => block.images));
+for (const filename of starterImages) {
+  const data = await readFile(new URL("static" + filename, output));
+  assert.equal(data.toString("ascii", 0, 4), "RIFF");
+  assert.equal(data.toString("ascii", 8, 12), "WEBP");
+}
 assert.ok(config.routes.some((route) => route.headers?.["Content-Security-Policy"]?.includes("connect-src 'self';")));
 
 const index = await readFile(new URL("static/index.html", output), "utf8");
