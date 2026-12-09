@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, message } from "../services/api";
+import { websiteStarter } from "./website-starter.mjs";
 import "./website.css";
 
 const sections = {
@@ -55,24 +56,28 @@ export function PublicWebsite() {
     <p role="status">{error || "Opening website…"}</p><Link to="/">Staff sign in</Link>
   </div></main>;
   const { content, studio, packages, online_enquiries_enabled: canEnquire } = data;
+  const brand = content.brand_name || studio.name;
+  const hasContact = Boolean(studio.address || studio.phone || studio.email || content.whatsapp);
   const visible = Object.entries(sections).filter(([key]) => key !== "home" &&
-    (content[key] || key === "contact" || (key === "packages" && packages.length > 0) || (key === "enquiry" && canEnquire)));
+    (content[key] || (key === "contact" && hasContact) || (key === "packages" && packages.length > 0) || (key === "enquiry" && canEnquire)));
   const hero = content.home?.images?.[0];
-  return <main className="studio-website">
+  return <main className="studio-website studio-public">
     <header className="website-header">
-      <a href="#home">{studio.name}</a>
+      <a href="#home">{brand}</a>
       <nav aria-label="Website">{visible.map(([key, label]) => <a key={key} href={"#" + key}>{label}</a>)}
         {data.customer_portal_enabled && <Link to="/customer">Customer login</Link>}
       </nav>
     </header>
     <section id="home" className="website-hero">
-      {hero && <img src={hero} alt="" referrerPolicy="no-referrer" />}
-      <div><h1>{content.home?.title || studio.name}</h1><p>{content.home?.body}</p>
+      {hero && <img src={hero} alt="" referrerPolicy="no-referrer" fetchPriority="high" />}
+      <div><h1>{content.home?.title || brand}</h1><p>{content.home?.body}</p>
         {canEnquire && <a className="website-button" href="#enquiry">Enquire about a session</a>}
       </div>
     </section>
     {visible.map(([key, label]) => <section className="website-section" key={key} id={key}>
-      <h2>{content[key]?.title || label}</h2><p>{content[key]?.body}</p>
+      <div className="public-section-heading"><h2>{content[key]?.title || label}</h2>
+        {content[key]?.body && <p>{content[key].body}</p>}
+      </div>
       {content[key]?.images.length > 0 && <div className="website-grid">
         {content[key].images.map((url, index) =>
           <img key={index} src={url} alt={label + " photograph " + (index + 1)} loading="lazy" referrerPolicy="no-referrer" />)}
@@ -89,7 +94,7 @@ export function PublicWebsite() {
         {content.whatsapp && <a className="website-button" href={"https://wa.me/" + content.whatsapp}>Chat on WhatsApp</a>}
       </address>}
     </section>)}
-    <footer className="website-section"><Link to="/">Staff sign in</Link></footer>
+    <footer className="website-section public-footer"><strong>{brand}</strong><Link to="/">Staff sign in</Link></footer>
   </main>;
 }
 
@@ -98,6 +103,7 @@ export function WebsiteManagement() {
   const [feedback, setFeedback] = useState("");
   const [section, setSection] = useState("home");
   const [saving, setSaving] = useState(false);
+  const [starterRevision, setStarterRevision] = useState(0);
   useEffect(() => {
     api.get("/website-management").then(({ data }) => setSettings(data)).catch((error) => setFeedback(message(error)));
   }, []);
@@ -105,7 +111,7 @@ export function WebsiteManagement() {
   const { website_content: content, packages } = settings;
   const block = content[section] || blank;
   const updateContent = (key, value) => setSettings({ ...settings, website_content: { ...content, [key]: value } });
-  return <form className="website-form" onSubmit={async (event) => {
+  return <form className="website-form erp-website-editor" onSubmit={async (event) => {
     event.preventDefault();
     setSaving(true);
     try {
@@ -121,19 +127,30 @@ export function WebsiteManagement() {
       setSaving(false);
     }
   }}>
-    <h1>Website Management</h1><Link to="/website">Open public website</Link>
+    <header className="erp-module-heading">
+      <h1>Website Management</h1><Link to="/website">Open public website</Link>
+    </header>
     <fieldset disabled={saving}><legend>Features</legend>{Object.entries(switches).map(([key, label]) =>
       <label className="website-check" key={key}>
         <input type="checkbox" checked={settings[key]} onChange={(e) => setSettings({ ...settings, [key]: e.target.checked })} />{label}
       </label>)}</fieldset>
     <fieldset disabled={saving}><legend>Content</legend>
+      <label>Public website name<input value={content.brand_name || ""} maxLength={120}
+        onChange={(e) => updateContent("brand_name", e.target.value)} /></label>
+      <button type="button" onClick={() => {
+        const missing = Object.fromEntries(Object.entries(websiteStarter).filter(([key]) => !content[key]));
+        setSettings({ ...settings, website_content: { ...missing, ...content } });
+        if (missing[section]) setStarterRevision((version) => version + 1);
+        setFeedback(Object.keys(missing).length ? "Starter content added to empty sections. Save to publish your changes." : "The starter sections already have content.");
+      }}>Fill empty sections with starter content</button>
       <label>Section<select value={section} onChange={(e) => setSection(e.target.value)}>
         {Object.entries(sections).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
       <label>Heading<input value={block.title} maxLength={120} onChange={(e) => updateContent(section, { ...block, title: e.target.value })} /></label>
       <label>Body<textarea value={block.body} maxLength={4000} onChange={(e) => updateContent(section, { ...block, body: e.target.value })} /></label>
-      <label>Photo URLs, one HTTPS URL per line<textarea key={section} defaultValue={block.images.join("\n")} onChange={(e) =>
-        updateContent(section, { ...block, images: e.target.value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean) })} /></label>
+      <label>Photo URLs, one per line<textarea key={section + "|" + starterRevision}
+        defaultValue={block.images.join("\n")} onChange={(e) =>
+          updateContent(section, { ...block, images: e.target.value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean) })} /></label>
       <label>WhatsApp number with country code<input value={content.whatsapp || ""} onChange={(e) => updateContent("whatsapp", e.target.value)} /></label>
     </fieldset>
     <fieldset disabled={saving}><legend>Published packages</legend>{packages.map((row) =>

@@ -22,7 +22,7 @@ Migration 010 adds an enquiry table, website settings and a publish flag on exis
 | GET /api/website-management | Admin | Returns website switches, content and package publishing choices. |
 | PUT /api/website-management | Admin | Replaces the website switches, section content and published_package_ids in one transaction. |
 
-Website images use HTTPS URLs supplied by the administrator. Configure actual studio content and photography before enabling the website. Both the website and online enquiry switches default to off.
+Website images use HTTPS URLs supplied by the administrator or bundled images under `/website-media/`. In Website Management, the public name can differ from the ERP studio name, and **Fill empty sections with starter content** adds sample copy and illustrative images to sections with no saved content. Review content before enabling the live website. Both the website and online enquiry switches default to off.
 
 Apply the upgrade with the existing migration workflow, or use the generated `backend/database/upgrade_all.sql` against a verified backup. Use `install_all.sql` for an empty database. Phase 1 introduces no environment variables. Local development uses the existing ignored backend environment and the `studio_erp` database.
 

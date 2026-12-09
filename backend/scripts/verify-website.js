@@ -63,7 +63,10 @@ try {
     website_enabled: true,
     online_enquiries_enabled: true,
     package_prices_visible: false,
-    website_content: { home: { title: "Portrait studio", body: "Portrait sessions", images: [] } },
+    website_content: {
+      brand_name: "Portrait and Events",
+      home: { title: "Portrait studio", body: "Portrait sessions", images: ["/website-media/courtyard-wedding.webp"] },
+    },
     published_package_ids: packages.filter(({ name }) => name !== "Internal").map(({ id }) => id),
   };
   await request("/health", 200);
@@ -73,6 +76,10 @@ try {
   await request("/website-management", 403, { role: "staff" });
   await request("/website-management", 200, { method: "PUT", role: "admin", body: content });
   const website = await request("/public/website", 200);
+  assert.deepEqual(website.content, content.website_content);
+  await request("/website-management", 400, { method: "PUT", role: "admin", body: {
+    ...content, website_content: { home: { ...content.website_content.home, images: ["/api/settings"] } },
+  } });
   assert.deepEqual(website.packages, [{ name: "Portrait", description: null, amount: null }]);
   await request("/website-management", 200, { method: "PUT", role: "admin", body: { ...content, package_prices_visible: true } });
   assert.equal((await request("/public/website", 200)).packages[0].amount, "1250.00");
@@ -272,6 +279,8 @@ try {
     actual_delivery: businessDate(), acknowledgement: "Received by customer" } });
   const finalBooking = await request(portal + "/bookings/" + conversion.booking_id, 200, { token: ownerToken });
   assert.equal(finalBooking.albums[0].status, "Delivered");
+  const finalSummary = (await request(portal + "/bookings", 200, { token: ownerToken })).data[0];
+  for (const [key, value] of Object.entries(finalSummary)) assert.deepEqual(finalBooking[key], value, key);
   await request("/gallery-management/" + gallery.id + "/publication", 200, {
     method: "PATCH", role: "staff", body: { published: false },
   });

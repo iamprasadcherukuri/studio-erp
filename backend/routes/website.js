@@ -20,7 +20,10 @@ const blocks = ["home", "about", "services", "portfolio", "packages", "testimoni
 const block = z.object({
   title: text(120),
   body: text(4000),
-  images: z.array(z.url({ protocol: /^https$/ })).max(12),
+  images: z.array(z.union([
+    z.url({ protocol: /^https$/ }),
+    z.string().regex(/^\/website-media\/[a-z0-9-]+\.webp$/),
+  ])).max(12),
 }).strict();
 const configuration = z.object({
   website_enabled: z.boolean(),
@@ -28,6 +31,7 @@ const configuration = z.object({
   package_prices_visible: z.boolean(),
   website_content: z.object({
     ...Object.fromEntries(blocks.map((key) => [key, block.optional()])),
+    brand_name: text(120).optional(),
     whatsapp: text(15).regex(/^([1-9][0-9]{9,14})?$/).optional(),
   }).strict(),
   published_package_ids: z.array(id).max(500),

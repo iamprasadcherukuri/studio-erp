@@ -85,11 +85,13 @@ function PortalDashboard({ customer, signOut }) {
       setQuotes(quotationList.data);
     });
   }, []);
-  function showBooking(booking) {
-    return run(async () => {
-      const { data } = await customerApi.get("/bookings/" + booking.id);
-      setDetails({ ...booking, ...data });
-    });
+  async function loadBooking(id) {
+    const { data } = await customerApi.get("/bookings/" + id);
+    const { payments, invoices, albums, gallery_available, ...summary } = data;
+    setBookings((previous) => ({
+      ...previous, data: previous.data.map((row) => row.id === id ? summary : row),
+    }));
+    setDetails(data);
   }
   function more(path, state, setter) {
     return run(async () => {
@@ -124,14 +126,7 @@ function PortalDashboard({ customer, signOut }) {
       <p>{details.event_date} · {details.location} · {details.status}</p>
       {details.package_name && <p>{details.package_name} · {details.package_description}</p>}
       <p>Total {rupees.format(details.agreed_amount)} · Received {rupees.format(details.paid)} · Outstanding {rupees.format(details.outstanding)}</p>
-      <CustomerOnlinePayment key={details.id} booking={details} client={customerApi} onRefresh={async () => {
-        const { data } = await customerApi.get("/bookings/" + details.id);
-        setBookings((previous) => ({
-          ...previous, data: previous.data.map((row) => row.id === details.id
-            ? { ...row, paid: data.paid, outstanding: data.outstanding, agreed_amount: data.agreed_amount } : row),
-        }));
-        setDetails({ ...details, ...data });
-      }} />
+      <CustomerOnlinePayment key={details.id} booking={details} client={customerApi} onRefresh={() => loadBooking(details.id)} />
       <h3>Payments and receipts</h3>
       {details.payments.length ? details.payments.map((payment) => <div key={payment.id}>
         <p>{payment.date} · {payment.payment_type} · {rupees.format(payment.amount)} · {payment.method}
@@ -154,7 +149,7 @@ function PortalDashboard({ customer, signOut }) {
       <div className="website-grid">{bookings.data.map((booking) => <article key={booking.id}>
         <h3>{booking.event_type}</h3><p>{booking.event_date} · {booking.status}</p>
         <p>Outstanding {rupees.format(booking.outstanding)}</p>
-        <button disabled={busy} onClick={() => showBooking(booking)}>View booking</button>
+        <button disabled={busy} onClick={() => run(() => loadBooking(booking.id))}>View booking</button>
       </article>)}</div>
       {!bookings.data.length && <p>No bookings yet.</p>}
       {bookings.next && <button disabled={busy} onClick={() => more("/bookings", bookings, setBookings)}>Load older bookings</button>}

@@ -79,7 +79,8 @@ app.use((error, req, res, next) => {
   });
 });
 if (process.env.NODE_ENV !== "test") {
-  app.listen(config.port, "0.0.0.0", () => {
+  const host = process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
+  app.listen(config.port, host, () => {
     console.log(`Studio API running on port ${config.port}`);
     startNotificationWorker();
   });

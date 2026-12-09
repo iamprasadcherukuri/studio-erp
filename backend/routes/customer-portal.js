@@ -185,13 +185,16 @@ portal.get("/me", (req, res) => res.json(req.customer));
 portal.use(customerGalleries);
 portal.use(customerPayments);
 portal.use(customerCommunications);
+const bookingSummary = `b.id,b.event_date,b.location,b.status,b.agreed_amount,e.name AS event_type,
+  p.name AS package_name,p.description AS package_description,
+  coalesce(l.paid,0) AS paid,b.agreed_amount-coalesce(l.paid,0) AS outstanding`;
+const bookingSummaryJoins = `JOIN event_types e ON e.id=b.event_type_id LEFT JOIN packages p ON p.id=b.package_id
+  LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM payment_ledger WHERE booking_id=b.id) l ON true`;
 portal.get("/bookings", async (req, res) => {
   const before = req.query.before === undefined ? null : id.parse(req.query.before);
   const { rows } = await pool.query(
-    `SELECT b.id,b.event_date,b.location,b.status,b.agreed_amount,e.name AS event_type,p.name AS package_name,
-      p.description AS package_description,coalesce(l.paid,0) AS paid,b.agreed_amount-coalesce(l.paid,0) AS outstanding
-     FROM bookings b JOIN event_types e ON e.id=b.event_type_id LEFT JOIN packages p ON p.id=b.package_id
-     LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM payment_ledger WHERE booking_id=b.id) l ON true
+    `SELECT ${bookingSummary}
+     FROM bookings b ${bookingSummaryJoins}
      WHERE b.customer_id=$1 AND ($2::integer IS NULL OR b.id<$2) ORDER BY b.id DESC LIMIT 21`,
     [req.customer.id, before],
   );
@@ -199,7 +202,7 @@ portal.get("/bookings", async (req, res) => {
 });
 portal.get("/bookings/:id", async (req, res) => {
   const { rows: [booking] } = await pool.query(
-    `SELECT b.id,b.agreed_amount,coalesce(l.paid,0) AS paid,b.agreed_amount-coalesce(l.paid,0) AS outstanding,
+    `SELECT ${bookingSummary},
       EXISTS(SELECT 1 FROM photo_galleries g WHERE g.booking_id=b.id
         AND g.shared_with=c.id AND g.published_at IS NOT NULL AND b.status<>'cancelled') AS gallery_available,
       (SELECT coalesce(json_agg(entry ORDER BY entry.id DESC),'[]') FROM (
@@ -216,8 +219,7 @@ portal.get("/bookings/:id", async (req, res) => {
             AND EXISTS(SELECT 1 FROM album_proofs ap WHERE ap.album_id=a.id AND ap.shared_with=c.id
               AND ap.status<>'Superseded')) AS proof_available
         FROM albums a WHERE a.booking_id=b.id) entry) AS albums
-     FROM bookings b JOIN customers c ON c.id=b.customer_id
-     LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM payment_ledger WHERE booking_id=b.id) l ON true
+     FROM bookings b JOIN customers c ON c.id=b.customer_id ${bookingSummaryJoins}
      WHERE b.id=$1 AND b.customer_id=$2`,
     [id.parse(req.params.id), req.customer.id],
   );
