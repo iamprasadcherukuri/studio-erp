@@ -219,7 +219,7 @@ export function CommunicationsManagement() {
     await load();
   }
   return (
-    <section>
+    <section className="erp-module">
       <h1>Portal Communications</h1>
       <p role="status">{feedback || (busy ? "Working…" : "")}</p>
       {settings && (

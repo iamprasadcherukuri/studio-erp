@@ -163,10 +163,13 @@ export function Enquiries() {
     }
   }
   useEffect(() => { load(); }, []);
-  return <section>
-    <h1>Enquiries</h1><p role="status">{feedback}</p>
-    {selected ? <button onClick={() => setSelected(null)}>Back to enquiries</button> :
-      <button className="primary" onClick={() => setSelected("new")}>Add enquiry</button>}
+  return <section className="erp-module">
+    <header className="erp-module-heading">
+      <h1>Enquiries</h1>
+      {selected ? <button onClick={() => setSelected(null)}>Back to enquiries</button> :
+        <button className="primary" onClick={() => setSelected("new")}>Add enquiry</button>}
+    </header>
+    {feedback && <p role="status">{feedback}</p>}
     {selected === "new" ? <EnquiryForm submit={async (body) => {
       await api.post("/enquiries", body);
       setSelected(null);

@@ -235,7 +235,7 @@ export function PortalManagement() {
     finally { setBusy(false); }
   }
   if (!settings) return <p role="status">{feedback || "Loading portal management…"}</p>;
-  return <section>
+  return <section className="erp-module">
     <h1>Customer Portal Management</h1><p role="status">{feedback}</p>
     <label className="website-actions"><input type="checkbox" disabled={busy}
       checked={settings.customer_portal_enabled} onChange={(event) => {

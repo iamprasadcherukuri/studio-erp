@@ -1,0 +1,52 @@
+.quotes-page { display: grid; gap: 1.25rem; min-width: 0; color: var(--ui-text); }
+.quote-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.quote-heading h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.35rem); letter-spacing: -.045em; }
+.quote-heading p { margin: .35rem 0 0; color: var(--ui-muted); }
+.quotes-page .quote-action, .quotes-page .quote-back { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+.quotes-page .quote-back { justify-self: start; }
+.quote-panel { min-width: 0; border: 1px solid var(--ui-border); border-radius: 1rem; background: var(--ui-surface); }
+.quote-table-scroll { overflow-x: auto; border-radius: inherit; }
+.quote-list table { width: 100%; border-collapse: collapse; text-align: left; }
+.quote-list :is(th, td) { padding: 1rem clamp(.75rem, 1.6vw, 1.5rem); vertical-align: middle; }
+.quote-list th { background: var(--ui-muted-surface); color: var(--ui-muted); font-size: .82rem; font-weight: 650; }
+.quote-list td { border-top: 1px solid var(--ui-border); }
+.quote-list tbody tr:hover { background: var(--ui-muted-surface); }
+.quote-list td small { display: block; margin-top: .2rem; color: var(--ui-muted); }
+.quote-money { font-variant-numeric: tabular-nums; font-weight: 650; }
+.quote-status { display: inline-flex; align-items: center; gap: .4rem; padding: .26rem .64rem; border-radius: 999px; background: var(--ui-muted-surface); color: var(--ui-muted); font-size: .78rem; font-weight: 650; white-space: nowrap; }
+.quote-status::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+.quote-status[data-status="issued"] { background: #eaf1ff; color: #2554a6; }
+.quote-status:is([data-status="approved"], [data-status="converted"]) { background: #def4e8; color: #176347; }
+.quote-status[data-status="declined"] { background: #ffe9e8; color: #9a3838; }
+[data-theme="dark"] .quote-status[data-status="issued"] { background: #273f6b; color: #c3d8ff; }
+[data-theme="dark"] .quote-status:is([data-status="approved"], [data-status="converted"]) { background: #204639; color: #aceacc; }
+[data-theme="dark"] .quote-status[data-status="declined"] { background: #513039; color: #ffbdbd; }
+.quote-empty { padding: 3rem 1rem; display: grid; justify-items: center; gap: .5rem; color: var(--ui-muted); }
+.quote-empty p, .quote-filter, .quote-feedback { margin: 0; }
+.quote-filter { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.quote-feedback, .quote-list-footer { padding: .8rem 1rem; background: var(--ui-muted-surface); border-radius: .7rem; }
+.quote-list-footer { border-top: 1px solid var(--ui-border); border-radius: 0 0 1rem 1rem; }
+.quote-form, .quote-detail { padding: clamp(1rem, 2vw, 1.75rem); }
+.quote-form fieldset, .quote-detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.4rem; margin: 0 0 1.25rem; padding: 0; border: 0; }
+.quote-form legend { margin-bottom: 1rem; font-weight: 650; }
+.quote-form label { display: grid; gap: .35rem; }
+.quote-wide { grid-column: 1 / -1; }
+.quote-summary { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin-bottom: 1.4rem; padding: 1rem; border-radius: .75rem; background: var(--ui-muted-surface); }
+.quote-summary p, .quote-detail dt { margin: 0 0 .3rem; color: var(--ui-muted); font-size: .85rem; }
+.quote-summary strong { font-size: 1.18rem; }
+.quote-detail dd { margin: 0; overflow-wrap: anywhere; }
+.quote-terms { white-space: pre-wrap; }
+.quote-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+
+@media (max-width: 720px) {
+  .quote-form fieldset, .quote-detail dl { grid-template-columns: minmax(0, 1fr); }
+  .quote-list table, .quote-list tbody { display: block; }
+  .quote-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .quote-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem .8rem; padding: 1rem; }
+  .quote-list tr + tr { border-top: 1px solid var(--ui-border); }
+  .quote-list td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  .quote-list td[data-label] { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(6.7rem, 40%) 1fr; gap: .5rem; }
+  .quote-list td[data-label]::before { content: attr(data-label); color: var(--ui-muted); font-size: .8rem; }
+  .quote-status-cell { grid-column: 2; grid-row: 1; justify-self: end; }
+  .quote-view-cell { grid-column: 1 / -1; }
+}

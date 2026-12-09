@@ -66,8 +66,13 @@ export function GalleryManagement({ isAdmin }) {
     headers: { "Content-Type": file.type }, params: filename ? { filename: file.name } : undefined,
   });
 
-  return <section>
-    <h1>Photo Galleries</h1><p role="status">{feedback || (busy ? "Working…" : "")}</p>
+  return <section className="erp-module">
+    <header className="erp-module-heading">
+      <h1>Photo Galleries</h1>
+      {!selected && <button className={showAdd ? undefined : "primary"} disabled={busy}
+        onClick={() => setShowAdd(!showAdd)}>{showAdd ? "Close" : "Add gallery"}</button>}
+    </header>
+    {feedback && <p role="status">{feedback}</p>}
     {!selected && flags && <fieldset disabled={busy}><legend>Customer photo and album access</legend>
       {Object.entries(photoSettings).map(([key, label]) => <label className="website-actions" key={key}>
         <input type="checkbox" checked={flags[key]} onChange={(event) => {
@@ -129,7 +134,6 @@ export function GalleryManagement({ isAdmin }) {
         </label>}
       </div>)}
     </> : <>
-      <button disabled={busy} onClick={() => setShowAdd(!showAdd)}>{showAdd ? "Close" : "Add gallery"}</button>
       {showAdd ? <form className="website-form" onSubmit={(event) => {
         event.preventDefault();
         run(async () => {
@@ -147,7 +151,8 @@ export function GalleryManagement({ isAdmin }) {
         <thead><tr><th>Gallery</th><th>Booking</th><th>Customer</th><th>Photos</th><th>Selected</th><th>Publication</th><th>Actions</th></tr></thead>
         <tbody>{galleries.data.map((gallery) => <tr key={gallery.id}>
           <td>{gallery.title}</td><td>#{gallery.booking_id}</td><td>{gallery.customer_name}</td>
-          <td>{gallery.photo_count}</td><td>{gallery.selected_count}</td><td>{gallery.published_at ? "Published" : "Unpublished"}</td>
+          <td>{gallery.photo_count}</td><td>{gallery.selected_count}</td>
+          <td><span className="erp-state" data-active={Boolean(gallery.published_at)}>{gallery.published_at ? "Published" : "Unpublished"}</span></td>
           <td><button disabled={busy} onClick={() => run(() => open(gallery))}>View</button></td>
         </tr>)}</tbody>
       </table>

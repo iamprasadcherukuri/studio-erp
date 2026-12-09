@@ -26,3 +26,24 @@
 .studio-website .website-section > h2 { margin-top: 2rem; }
 .gallery-grid article { min-width: 0; overflow-wrap: anywhere; }
 .gallery-grid img { width: 100%; aspect-ratio: 4/3; object-fit: contain; }
+
+.erp-module { display: grid; gap: 1.1rem; min-width: 0; }
+.erp-module-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; }
+.erp-module :is(h1, h2, p[role="status"]) { margin: 0; }
+.erp-module p[role="status"]:empty { display: none; }
+.erp-module .table-wrap { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 1rem; }
+.erp-module .table-wrap th { white-space: nowrap; }
+.erp-module .table-wrap button { white-space: nowrap; }
+.erp-module > fieldset, .erp-module > .website-form {
+  min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--ui-border); border-radius: .85rem; background: var(--ui-surface);
+}
+.erp-module legend { padding: 0 .4rem; font-size: .9rem; font-weight: 650; }
+.erp-module label.website-actions, .website-form label.website-actions, .website-form label.website-check {
+  display: flex; align-items: center; justify-content: flex-start; flex-direction: row; gap: .65rem; margin-block: .45rem;
+}
+.erp-module label.website-actions input[type="checkbox"], .website-form :is(label.website-actions, label.website-check) input[type="checkbox"] {
+  flex: 0 0 auto; width: 1.05rem; height: 1.05rem; margin: 0; padding: 0; accent-color: var(--ui-primary, #2455c2);
+}
+.erp-state { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 650; background: var(--ui-muted-surface); color: var(--ui-muted); }
+.erp-state[data-active="true"] { background: #def4e8; color: #176347; }
+[data-theme="dark"] .erp-state[data-active="true"] { background: #204639; color: #aceacc; }

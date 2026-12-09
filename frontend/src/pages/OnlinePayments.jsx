@@ -129,7 +129,7 @@ export function OnlinePaymentManagement() {
     run(load);
   }, []);
   return (
-    <section>
+    <section className="erp-module">
       <h1>Online Payments</h1>
       <p role="status">{feedback || (busy ? "Loading…" : "")}</p>
       {data && (
