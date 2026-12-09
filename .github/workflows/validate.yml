@@ -1,0 +1,52 @@
+name: Validate
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: studio_test
+          POSTGRES_PASSWORD: studio_test
+          POSTGRES_DB: studio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U studio_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_TARGET: local
+      DATABASE_URL: postgresql://studio_test:studio_test@127.0.0.1:5432/studio_test
+      DB_SCHEMA: studio
+      JWT_SECRET: ci-isolated-fixture-signing-key-only
+      SETUP_TOKEN: ci-isolated-fixture-setup-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: node backend/scripts/audit-git-secrets.js --tracked-only
+      - run: npm test -w backend
+      - run: npm run build -w frontend
+      - run: node backend/scripts/verify-install.js
+      - run: npm run verify:upgrade-all -w backend
+      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/database/install_all.sql
+      - run: npm run db:verify-backup -w backend
+      - run: npm run verify -w backend
+      - run: npm run verify:receipts -w backend
+      - run: npm run verify:features -w backend
+      - run: npm run verify:masters -w backend
+      - run: npm run verify:financial-audit -w backend
+      - run: npm run verify:project-audit -w backend
+      - run: npm audit --audit-level=high

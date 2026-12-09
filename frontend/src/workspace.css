@@ -1,0 +1,168 @@
+@media screen {
+  :root {
+    --ui-canvas: #f4f6fa;
+    --ui-surface: #fff;
+    --ui-muted-surface: #f6f8fc;
+    --ui-text: #17243a;
+    --ui-muted: #53647d;
+    --ui-border: #dce4ef;
+    --ui-primary: #2455c2;
+    --ui-primary-hover: #19429c;
+    --ui-tint: #eaf0ff;
+    --ui-sidebar: #142238;
+    --ui-nav-text: #c5d1e2;
+    --ui-nav-hover: #233653;
+    --ui-nav-active: #293f65;
+  }
+  :root[data-theme="dark"] {
+    --ui-canvas: #101827;
+    --ui-surface: #1a263a;
+    --ui-muted-surface: #152135;
+    --ui-text: #e6eefb;
+    --ui-muted: #afbdd1;
+    --ui-border: #354660;
+    --ui-primary: #3979e8;
+    --ui-primary-hover: #507fed;
+    --ui-tint: #243d63;
+  }
+
+  body { background: var(--ui-canvas); color: var(--ui-text); }
+  .app > aside {
+    background: var(--ui-sidebar);
+    border-color: #293c58;
+    padding-top: 19px;
+    overflow: hidden;
+  }
+  .app > aside .brand { color: #f3f7ff; font-size: 23px; }
+  .app > aside .brand small {
+    color: var(--ui-nav-text);
+    font-size: 10px;
+    letter-spacing: .02em;
+  }
+  .app > aside nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 0;
+    scrollbar-width: thin;
+    scrollbar-color: #405472 transparent;
+  }
+  .workspace-nav-group { display: grid; gap: 3px; }
+  .workspace-nav-group + .workspace-nav-group { margin-top: 8px; }
+  .workspace-nav-group .workspace-label {
+    margin: 8px 10px 3px;
+    color: var(--ui-nav-text);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+  .app > aside nav a { color: var(--ui-nav-text); font-size: 13px; padding: 9px 10px; }
+  .app > aside nav a:hover { background: var(--ui-nav-hover); color: #fff; }
+  .app > aside nav a.active {
+    background: var(--ui-nav-active);
+    color: #fff;
+    box-shadow: inset 3px 0 #92b4ff;
+  }
+  .app > aside .profile {
+    flex-shrink: 0;
+    color: #f3f7ff;
+    border-color: #314462;
+    padding-block: 12px;
+  }
+  .app > aside .profile strong { font-size: 12px; }
+  .app > aside .profile small { color: var(--ui-nav-text); font-size: 10px; }
+  .app > aside .profile .icon-button { color: #d2def1; }
+  .app > aside .profile .icon-button:hover { background: var(--ui-nav-hover); }
+  .workspace-scrim { display: none; }
+
+  .main-shell { min-width: 0; }
+  .main-shell .topbar { background: var(--ui-surface); border-color: var(--ui-border); }
+  .main-shell .content { padding-bottom: 28px; }
+  .main-shell .page-heading { align-items: center; margin-bottom: 20px; }
+  .main-shell .page-heading h1 { font-size: clamp(21px, 2.2vw, 28px); line-height: 1.2; letter-spacing: -.025em; }
+  .main-shell .page-heading p { color: var(--ui-muted); font-size: 13px; }
+  .main-shell .card,
+  .main-shell .stat-card,
+  .main-shell .settings-section { border-color: var(--ui-border); border-radius: 12px; }
+  .main-shell .card,
+  .main-shell .stat-card { background: var(--ui-surface); }
+  .main-shell .card-heading h2 { font-size: 18px; }
+  .main-shell .card-heading p,
+  .main-shell .stat-top,
+  .main-shell .stat-card small { color: var(--ui-muted); font-size: 12px; }
+  .main-shell .stat-card h2 { color: var(--ui-text); font-size: clamp(20px, 2.3vw, 29px); overflow-wrap: anywhere; }
+  .main-shell .stat-card { box-shadow: 0 2px 6px #0f234209; }
+  .main-shell .toolbar { gap: 10px; }
+  .main-shell .search-field { background: var(--ui-surface); border-color: var(--ui-border); }
+  .main-shell .table-wrap th {
+    background: var(--ui-muted-surface);
+    color: var(--ui-muted);
+    font-size: 11px;
+    font-weight: 650;
+    padding: 11px 14px;
+  }
+  .main-shell .table-wrap td {
+    color: var(--ui-muted);
+    font-size: 12px;
+    padding: 12px 14px;
+  }
+  .main-shell .table-wrap .first-cell { color: var(--ui-text); font-weight: 650; }
+  .main-shell .table-wrap tbody tr:hover td { background: var(--ui-muted-surface); }
+  .main-shell .badge { border-radius: 999px; font-size: 10px; font-weight: 650; }
+  :root:not([data-theme="dark"]) .badge.blue { color: #254f9a; }
+  :root:not([data-theme="dark"]) .badge.green { color: #276249; }
+  :root:not([data-theme="dark"]) .badge.amber { color: #78541a; }
+  .main-shell .record-count,
+  .main-shell .pagination,
+  .main-shell .help-text { color: var(--ui-muted); font-size: 12px; }
+  .app .primary, .login .primary { background: var(--ui-primary); border-color: var(--ui-primary); color: white; }
+  .app .primary:hover, .login .primary:hover { background: var(--ui-primary-hover); border-color: var(--ui-primary-hover); }
+  .app .modal { border-radius: 14px; border: 1px solid var(--ui-border); }
+  .app .modal > header { margin-bottom: 16px; }
+  .app .modal label, .login form label { color: var(--ui-muted); font-size: 13px; }
+  .app .modal input, .app .modal select, .app .modal textarea,
+  .login form input { border-color: var(--ui-border); }
+  .login .login-story {
+    background: radial-gradient(ellipse at top right, #284776, var(--ui-sidebar) 66%);
+    color: #e7efff;
+  }
+  .login .login-story :is(.brand, h1) { color: #f3f7ff; }
+  .login .login-story p { color: #c5d1e2; }
+  .login-password-controls { position: relative; }
+  .login-password-controls input { padding-inline-end: 48px; }
+  .login .login-password-controls button {
+    position: absolute;
+    inset-inline-end: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-muted);
+  }
+  .login .login-password-controls button:hover { background: var(--ui-tint); }
+  .login > main { background: var(--ui-canvas); }
+  .login form {
+    width: min(100%, 420px);
+    padding: clamp(18px, 4vw, 32px);
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: 14px;
+  }
+  @media (max-width: 900px) {
+    .main-shell .page-heading { align-items: flex-start; }
+  }
+  @media (max-width: 640px) {
+    .workspace-scrim {
+      display: block; position: fixed; inset: 0; z-index: 19;
+      border: 0; border-radius: 0; background: #10182788;
+    }
+    .workspace-scrim:hover { background: #10182788; }
+    .main-shell .topbar { position: sticky; top: 0; z-index: 10; }
+    .main-shell .table-wrap :is(th, td) { padding-inline: 10px; }
+  }
+}
