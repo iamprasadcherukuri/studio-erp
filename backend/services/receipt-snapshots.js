@@ -111,8 +111,20 @@ export async function recordReceipt(client, id, recorded = false) {
     )
   ).rows[0];
 }
-export async function receiptDetails(id) {
-  const saved = await transaction((client) => recordReceipt(client, id, false));
+export async function receiptDetails(id, customerId) {
+  const saved = await transaction(async (client) => {
+    if (customerId !== undefined) {
+      const { rowCount } = await client.query(
+        `SELECT p.id FROM payments p JOIN bookings b ON b.id=p.booking_id
+         JOIN customers c ON c.id=b.customer_id
+         WHERE p.id=$1 AND c.id=$2 AND (p.receipt_snapshot IS NULL
+           OR p.receipt_snapshot->'customer'->>'code'=c.customer_code) FOR UPDATE OF b`,
+        [id, customerId],
+      );
+      if (!rowCount) throw Object.assign(new Error("Payment not found"), { status: 404 });
+    }
+    return recordReceipt(client, id, false);
+  });
   const snapshot = saved.snapshot;
   const reversed = (
     await pool.query(

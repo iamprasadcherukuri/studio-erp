@@ -227,7 +227,7 @@ Both `/` and `/api/health` return `{ "status": "OK", "service": "Studio Manageme
 
 ### Existing Vercel project
 
-Set `VITE_API_URL=https://studio-management-fv00.onrender.com` for Production (and explicitly selected Preview environments), then redeploy. A trailing `/api` is also accepted and normalized to exactly one `/api`. The value is a public API URL, never a database URL or secret. Vite embeds it during build, so changing it requires a new deployment. Without it, ordinary local development uses `/api` through Vite's proxy. Set `DEV_API_TARGET` only when changing the local API port.
+Set `VITE_API_URL` to the HTTPS Render backend origin for the Vercel environment being deployed. Use the ERP staging backend for staging and the ERP production backend for production. A trailing `/api` is accepted and normalized. The Vercel build writes the origin into the proxy configuration. Changing it requires a new deployment. Ordinary local development uses `/api` through Vite's proxy unless a backend URL is supplied. Set `DEV_API_TARGET` when changing the local API port.
 
 To preserve the instruction to keep `vercel.json` out of Git, the tracked `frontend/scripts/build-vercel.js` emits Vercel Build Output API routing rather than depending on that ignored file. Configure:
 
@@ -238,9 +238,9 @@ To preserve the instruction to keep `vercel.json` out of Git, the tracked `front
 | Install Command  | `npm ci`                                              |
 | Build Command    | `npm run build:vercel`                                |
 | Output Directory | Leave unset/default; Vercel consumes `.vercel/output` |
-| VITE_API_URL     | `https://studio-management-fv00.onrender.com`         |
+| VITE_API_URL     | HTTPS origin of the intended Render ERP backend       |
 
-The build creates `.vercel/output/static` and `config.json` with an API forwarding route, static-asset handling, and an `/index.html` fallback for React Router. Frontend Axios calls go directly to the configured Render URL; the generated proxy also supports deliberate same-origin `/api/*` requests. API paths are processed before the SPA fallback, so backend JSON errors never become an HTML success page. The normal `npm run build` now also emits this routing automatically when Vercel sets `VERCEL=1`; outside Vercel it produces the normal `dist`. The explicit `build:vercel` command remains available. Do not override the generated artifact with a conflicting local `vercel.json`. Vercel build artifacts and all environment files remain ignored.
+The build creates `.vercel/output/static` and `config.json` with an API forwarding route, static-asset handling, and an `/index.html` fallback for React Router. Browser requests use same-origin `/api/*`, which the generated proxy forwards to the configured Render backend before the SPA fallback. The normal `npm run build` also emits this routing when Vercel sets `VERCEL=1`. Outside Vercel it produces the normal `dist`. Keep the generated routing configuration and use the tracked environment templates for the ERP services.
 
 ### Validation and troubleshooting
 
@@ -253,7 +253,7 @@ Invoke-RestMethod https://studio-management-sandy.vercel.app/api/health
 Invoke-WebRequest https://studio-management-sandy.vercel.app/customers -UseBasicParsing
 ```
 
-Inspect browser Network requests: login/setup/data requests should target `https://studio-management-fv00.onrender.com/api/...`, never `/api/api/...`. OPTIONS should return the exact deployed Vercel origin in Access-Control-Allow-Origin. If root is OK but health is 503, investigate database URL/CA/schema. If CORS still allows localhost, update Render's environment and redeploy. If frontend requests still use the Vercel host accidentally, verify VITE_API_URL was set before the build. If a React Router refresh returns 404, verify Build Output API settings. A Render cold start may take time; the client allows 60 seconds and reports a retryable timeout.
+Inspect browser Network requests for the deployed Vercel origin and a single `/api/` prefix. If the proxied health request fails, compare it with a request to the Render backend's health endpoint. A backend health response of 503 may indicate a database URL, TLS certificate or schema issue. If React Router page refreshes return 404, verify the Build Output API configuration. Render cold starts may extend response times.
 
 Automated coverage includes API URL normalization, production origin/port/proxy validation, Supabase-only startup settings, root/health/404 responses, allowed and blocked preflight, sanitized database failure, and browser flows using an API on a separate origin. Integration tests require a local `DATABASE_URL` and a test JWT secret, and use disposable schemas. No hosted migration, Git push or cloud redeployment is implied by a successful local test.
 

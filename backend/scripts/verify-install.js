@@ -22,7 +22,7 @@ try {
       [schema, "BASE TABLE"],
     )
   ).rows;
-  assert.equal(tables.length, 25);
+  assert.equal(tables.length, 36);
   assert.equal(
     (await client.query(`SELECT count(*)::int AS count FROM ${schema}.users`))
       .rows[0].count,
@@ -44,18 +44,18 @@ try {
   await client.query(
     await readFile(
       new URL(
-        "../database/migrations/002_payment_reversals.down.sql",
+        "../database/migrations/015_portal_communications.down.sql",
         import.meta.url,
       ),
       "utf8",
     ),
   );
   await client.query(
-    `DELETE FROM ${schema}.schema_migrations WHERE version='002_payment_reversals'`,
+    `DELETE FROM ${schema}.schema_migrations WHERE version='015_portal_communications'`,
   );
   const upgrade = (
     await readFile(
-      new URL("../database/upgrade_002_payment_reversals.sql", import.meta.url),
+      new URL("../database/upgrade_all.sql", import.meta.url),
       "utf8",
     )
   ).replace(/\bstudio\b/g, schema);
@@ -74,7 +74,7 @@ try {
     2,
   );
   console.log(
-    "PASS: single-run installation creates all 25 tables and records migrations; repeat execution is blocked without modifying records.",
+    "PASS: single-run installation creates all 36 tables and records migrations; repeat execution is blocked without modifying records.",
   );
 } finally {
   await client.query("ROLLBACK");

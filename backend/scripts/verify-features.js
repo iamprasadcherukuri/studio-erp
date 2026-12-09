@@ -18,10 +18,8 @@ try {
   );
   await migrate(client, schema);
   await migrate(client, schema);
-  await assert.rejects(
-    () => migrate(client, schema, true),
-    /rollback refused/i,
-  );
+  // The latest additive migration can be removed from an empty feature schema.
+  await migrate(client, schema, true);
   await migrate(client, schema);
   process.env.NODE_ENV = "test";
   process.env.DB_SCHEMA = schema;

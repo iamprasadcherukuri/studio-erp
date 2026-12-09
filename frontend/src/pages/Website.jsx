@@ -1,0 +1,201 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, message } from "../services/api";
+import "./website.css";
+
+const sections = {
+  home: "Home", about: "About Us", services: "Services", portfolio: "Portfolio",
+  packages: "Packages", testimonials: "Testimonials", enquiry: "Enquire", contact: "Contact",
+};
+const switches = {
+  website_enabled: "Public website",
+  online_enquiries_enabled: "Online enquiries",
+  package_prices_visible: "Show package prices",
+};
+const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const blank = { title: "", body: "", images: [] };
+
+function EnquiryForm({ submit }) {
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+  return <form className="website-form" onSubmit={async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    setFeedback("");
+    try {
+      await submit({ ...body, event_date: body.event_date || null });
+      form.reset();
+      setFeedback("Enquiry received.");
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setBusy(false);
+    }
+  }}>
+    <label>Name<input name="name" autoComplete="name" required minLength={2} maxLength={120} /></label>
+    <label>Email<input name="email" autoComplete="email" type="email" required maxLength={254} /></label>
+    <label>Phone<input name="mobile" autoComplete="tel" type="tel" required pattern="[+]?[0-9]{10,15}" /></label>
+    <label>Event date<input name="event_date" type="date" /></label>
+    <label>Tell us about your event<textarea name="message" required minLength={5} maxLength={2000} /></label>
+    <button className="primary" disabled={busy}>Send enquiry</button>
+    <p role="status">{feedback}</p>
+  </form>;
+}
+
+export function PublicWebsite() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.get("/public/website").then((result) => setData(result.data)).catch((err) =>
+      setError(err.response?.status === 404 ? "The studio website is currently unavailable." : message(err)));
+  }, []);
+  if (!data) return <main className="studio-website"><div className="website-section">
+    <p role="status">{error || "Opening website…"}</p><Link to="/">Staff sign in</Link>
+  </div></main>;
+  const { content, studio, packages, online_enquiries_enabled: canEnquire } = data;
+  const visible = Object.entries(sections).filter(([key]) => key !== "home" &&
+    (content[key] || key === "contact" || (key === "packages" && packages.length > 0) || (key === "enquiry" && canEnquire)));
+  const hero = content.home?.images?.[0];
+  return <main className="studio-website">
+    <header className="website-header">
+      <a href="#home">{studio.name}</a>
+      <nav aria-label="Website">{visible.map(([key, label]) => <a key={key} href={"#" + key}>{label}</a>)}
+        {data.customer_portal_enabled && <Link to="/customer">Customer login</Link>}
+      </nav>
+    </header>
+    <section id="home" className="website-hero">
+      {hero && <img src={hero} alt="" referrerPolicy="no-referrer" />}
+      <div><h1>{content.home?.title || studio.name}</h1><p>{content.home?.body}</p>
+        {canEnquire && <a className="website-button" href="#enquiry">Enquire about a session</a>}
+      </div>
+    </section>
+    {visible.map(([key, label]) => <section className="website-section" key={key} id={key}>
+      <h2>{content[key]?.title || label}</h2><p>{content[key]?.body}</p>
+      {content[key]?.images.length > 0 && <div className="website-grid">
+        {content[key].images.map((url, index) =>
+          <img key={index} src={url} alt={label + " photograph " + (index + 1)} loading="lazy" referrerPolicy="no-referrer" />)}
+      </div>}
+      {key === "packages" && <div className="website-grid">{packages.map((item) => <article key={item.name}>
+        <h3>{item.name}</h3><p>{item.description}</p>
+        {item.amount !== null && <strong>{money.format(item.amount)}</strong>}
+      </article>)}</div>}
+      {key === "enquiry" && canEnquire && <EnquiryForm submit={(body) => api.post("/public/enquiries", body)} />}
+      {key === "contact" && <address>
+        {studio.address && <p>{studio.address}</p>}
+        {studio.phone && <p><a href={"tel:" + studio.phone}>{studio.phone}</a></p>}
+        {studio.email && <p><a href={"mailto:" + studio.email}>{studio.email}</a></p>}
+        {content.whatsapp && <a className="website-button" href={"https://wa.me/" + content.whatsapp}>Chat on WhatsApp</a>}
+      </address>}
+    </section>)}
+    <footer className="website-section"><Link to="/">Staff sign in</Link></footer>
+  </main>;
+}
+
+export function WebsiteManagement() {
+  const [settings, setSettings] = useState(null);
+  const [feedback, setFeedback] = useState("");
+  const [section, setSection] = useState("home");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api.get("/website-management").then(({ data }) => setSettings(data)).catch((error) => setFeedback(message(error)));
+  }, []);
+  if (!settings) return <p role="status">{feedback || "Loading website settings…"}</p>;
+  const { website_content: content, packages } = settings;
+  const block = content[section] || blank;
+  const updateContent = (key, value) => setSettings({ ...settings, website_content: { ...content, [key]: value } });
+  return <form className="website-form" onSubmit={async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const { packages, ...body } = settings;
+      await api.put("/website-management", {
+        ...body,
+        published_package_ids: packages.filter((row) => row.website_published).map((row) => row.id),
+      });
+      setFeedback("Website settings saved.");
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setSaving(false);
+    }
+  }}>
+    <h1>Website Management</h1><Link to="/website">Open public website</Link>
+    <fieldset disabled={saving}><legend>Features</legend>{Object.entries(switches).map(([key, label]) =>
+      <label className="website-check" key={key}>
+        <input type="checkbox" checked={settings[key]} onChange={(e) => setSettings({ ...settings, [key]: e.target.checked })} />{label}
+      </label>)}</fieldset>
+    <fieldset disabled={saving}><legend>Content</legend>
+      <label>Section<select value={section} onChange={(e) => setSection(e.target.value)}>
+        {Object.entries(sections).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label>Heading<input value={block.title} maxLength={120} onChange={(e) => updateContent(section, { ...block, title: e.target.value })} /></label>
+      <label>Body<textarea value={block.body} maxLength={4000} onChange={(e) => updateContent(section, { ...block, body: e.target.value })} /></label>
+      <label>Photo URLs, one HTTPS URL per line<textarea key={section} defaultValue={block.images.join("\n")} onChange={(e) =>
+        updateContent(section, { ...block, images: e.target.value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean) })} /></label>
+      <label>WhatsApp number with country code<input value={content.whatsapp || ""} onChange={(e) => updateContent("whatsapp", e.target.value)} /></label>
+    </fieldset>
+    <fieldset disabled={saving}><legend>Published packages</legend>{packages.map((row) =>
+      <label className="website-check" key={row.id}><input type="checkbox" disabled={!row.active && !row.website_published}
+        checked={row.website_published} onChange={(e) => setSettings({ ...settings, packages: packages.map((item) =>
+          item.id === row.id ? { ...item, website_published: e.target.checked } : item) })} />{row.name}</label>)}</fieldset>
+    <button className="primary" disabled={saving}>Save website settings</button><p role="status">{feedback}</p>
+  </form>;
+}
+
+export function Enquiries() {
+  const [rows, setRows] = useState([]);
+  const [next, setNext] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load(before) {
+    setBusy(true);
+    try {
+      const { data } = await api.get("/enquiries", { params: { before } });
+      setRows((previous) => before ? [...previous, ...data.data] : data.data);
+      setNext(data.next);
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => { load(); }, []);
+  return <section>
+    <h1>Enquiries</h1><p role="status">{feedback}</p>
+    {selected ? <button onClick={() => setSelected(null)}>Back to enquiries</button> :
+      <button className="primary" onClick={() => setSelected("new")}>Add enquiry</button>}
+    {selected === "new" ? <EnquiryForm submit={async (body) => {
+      await api.post("/enquiries", body);
+      setSelected(null);
+      await load();
+    }} /> : selected ? <div className="website-form">
+      <h2>{selected.name}</h2><p>{selected.email} · {selected.mobile}</p>
+      <p>{selected.event_date}</p><p>{selected.message}</p>
+      <Link to={"/quotations?" + new URLSearchParams({
+        enquiry_id: selected.id, event_date: selected.event_date || "",
+      })}>Open linked quotations</Link>
+      <label>Status<select disabled={busy} value={selected.status} onChange={async (event) => {
+        setBusy(true);
+        try {
+          const { data } = await api.patch("/enquiries/" + selected.id, { status: event.target.value });
+          setSelected(data);
+          setRows((previous) => previous.map((row) => row.id === data.id ? data : row));
+        } catch (error) {
+          setFeedback(message(error));
+        } finally {
+          setBusy(false);
+        }
+      }}><option>New</option><option>Contacted</option><option>Closed</option></select></label>
+    </div> : <div className="table-wrap">
+      <table><thead><tr><th>Name</th><th>Event date</th><th>Source</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.event_date}</td>
+          <td>{row.source}</td><td>{row.status}</td><td><button onClick={() => setSelected(row)}>View</button></td>
+        </tr>)}</tbody></table>
+      {!busy && !rows.length && <p>No enquiries yet.</p>}
+      {next && <button disabled={busy} onClick={() => load(next)}>Load older enquiries</button>}
+    </div>}
+  </section>;
+}

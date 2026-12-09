@@ -1,0 +1,28 @@
+.studio-website { min-height: 100vh; color: #251f18; background: #f8f4ed; }
+.studio-website a { color: inherit; }
+.website-header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem 3rem; padding: 1.5rem clamp(1rem, 5vw, 5rem); }
+.website-header > a { font: 600 1.6rem Georgia, serif; }
+.website-header nav { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; }
+.website-hero { position: relative; display: grid; align-items: end; min-height: clamp(27rem, 72vh, 52rem); background: #292820; color: #fff9ee; isolation: isolate; }
+.website-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.website-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, #17150fe8); z-index: -1; }
+.website-hero > div { padding: clamp(2rem, 8vw, 8rem); }
+.website-hero h1 { max-width: 14ch; font: 400 clamp(3rem, 9vw, 8rem)/.95 Georgia, serif; overflow-wrap: anywhere; }
+.website-hero p, .website-section p { white-space: pre-line; }
+.website-section { width: min(100% - 2rem, 72rem); margin: auto; padding-block: clamp(2rem, 6vw, 5rem); border-bottom: 1px solid #d9d1c4; }
+.website-section h2 { font: 400 clamp(2.25rem, 5vw, 5rem)/1 Georgia, serif; margin-bottom: 1.25rem; }
+.website-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
+.website-grid > img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.website-grid > article { background: #eee6d9; padding: 1.5rem; }
+.website-button, .studio-website .website-form button { display: inline-block; padding: .85rem 1.25rem; margin-top: .75rem; background: #654e34; color: white; border-radius: .25rem; }
+.website-form { display: grid; gap: 1rem; max-width: 46rem; }
+.website-form fieldset { padding: 1rem; border: 1px solid #8886; }
+.website-form label { display: grid; gap: .35rem; margin-block: .5rem; }
+.website-form label.website-check { display: flex; align-items: center; }
+.website-form label.website-check input { width: auto; }
+.website-form textarea { min-height: 6rem; }
+.website-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.website-actions input[type="checkbox"] { width: auto; }
+.studio-website .website-section > h2 { margin-top: 2rem; }
+.gallery-grid article { min-width: 0; overflow-wrap: anywhere; }
+.gallery-grid img { width: 100%; aspect-ratio: 4/3; object-fit: contain; }
