@@ -13,6 +13,7 @@ import { galleryManagement } from "./routes/galleries.js";
 import { onlinePaymentManagement, paymentWebhooks } from "./routes/online-payments.js";
 import { communicationsManagement } from "./routes/portal-communications.js";
 import { startNotificationWorker } from "./services/portal-notifications.js";
+import { serveLocalPhoto } from "./services/local-gallery-storage.js";
 export const app = express();
 app.set("trust proxy", config.proxyHops);
 app.use(helmet());
@@ -33,6 +34,7 @@ app.use(
 );
 app.use("/api/webhooks", paymentWebhooks);
 app.use(express.json({ limit: "256kb" }));
+app.get("/api/local-gallery-files", serveLocalPhoto);
 app.get("/", (req, res) =>
   res.json({ status: "OK", service: "Studio Management API" }),
 );

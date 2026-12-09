@@ -90,6 +90,8 @@ Configure a private Supabase Storage bucket using [the backend environment templ
 
 The automated gallery test uses a local storage stand-in with the real storage client and image decoder. Validate upload, access and expiry against an actual private bucket before production. Keep the database migration and bucket during application rollback to preserve gallery files and responses.
 
+For local previews, set `NODE_ENV=development` and `GALLERY_STORAGE_LOCAL=true` in the ignored backend environment. With a local PostgreSQL connection, the API writes normalized JPEGs under the ignored `.phase1-local/erp-gallery-storage` directory and serves expiring signed links through the local API proxy. Use a dedicated local database for this mode. Keep filesystem demo media and its database metadata out of staging and production.
+
 ## Phase 5
 
 Migration 014 adds Razorpay-hosted payment links and a refund reconciliation queue. Enable checkout under **Administration → Online Payments** after adding [the backend credentials](../backend/.env.razorpay.example). In Razorpay test mode, subscribe to `payment_link.paid` and `refund.processed` at the backend HTTPS endpoint `/api/webhooks/razorpay`. Configure a separate webhook secret for each environment. The backend verifies the signature over the raw request body and checks the Razorpay account, link reference, currency and amount before posting.
@@ -142,7 +144,7 @@ Run `npm test`, `npm run build` and `node backend/scripts/verify-website.js` fro
 
 ## Local test results
 
-- Backend unit suite passed 20 tests. The frontend production build passed.
+- Backend unit suite passed 21 tests, including expiry, tamper rejection and production isolation for development gallery links. The frontend production build passed.
 - PostgreSQL regression checks passed for clean installs, upgrades from earlier schema versions, setup and roles, ERP records, equipment, scheduling, invoices and receipts, reversals, masters and financial integrity.
 - Chromium regression passed for the existing desktop and mobile workspace flows, invoice and receipt downloads, equipment, first-login password changes, and the public enquiry and customer sign-in flows at 390 px. The browser reported no runtime errors.
 - The full integration workflow passed from public enquiry to quotation, booking, payment and refund, event completion, gallery selection, album proof approval and delivery. Separate customer identities were used to verify access restrictions. Provider calls used local mocks.
@@ -150,3 +152,9 @@ Run `npm test`, `npm run build` and `node backend/scripts/verify-website.js` fro
 - Release checks rebuilt the Vercel artifact with a test backend origin and verified the proxy order, direct SPA routes, static entry point and same-origin browser API configuration. The same checks run in CI.
 - A local PostgreSQL backup restored into a disposable database with matching table counts, validated constraints and a verified checksum. A separate rehearsal upgraded from migration 009, confirmed each ERP down script refused to discard feature data, and rolled back and reapplied the empty ERP migrations while preserving a legacy receipt. The existing CLI refused rollback on the fixture with that receipt, as designed.
 - The npm dependency audit reported zero known vulnerabilities when checked. The provider environment variables are still required for real staging tests.
+
+## Local demo recovery
+
+The local demo uses `studio_erp` and the Vite proxy at `http://127.0.0.1:5173`. Booking #1 contains the converted quotation, simulated payments, invoice, receipts, gallery selection, approved album proof and resolved support request. The admin and demo customer credentials are stored separately in ignored backend environment files.
+
+A local demo checkpoint contains the verified PostgreSQL dump, its table-count and checksum metadata, and a `media` directory with the gallery originals, thumbnails and album proofs. The manifest lists the database SHA-256 and each media file's SHA-256. Restore the dump into a fresh local database, verify the counts and checksums, and copy the contents of `media` into the configured development storage directory while retaining its relative paths. Restart the API so it can issue fresh signed gallery URLs. Keep the checkpoint outside Git.

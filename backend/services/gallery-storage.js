@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { StorageClient } from "@supabase/storage-js";
 import { fail } from "./records.js";
+import { localGalleryEnabled, removeLocalPhotos, signLocalPhoto, storeLocalPhoto } from "./local-gallery-storage.js";
 
 export const galleryUrlLifetime = 600;
 export const acceptedImageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -47,12 +48,14 @@ async function bucket() {
 }
 
 export async function storePhoto(key, bytes) {
+  if (localGalleryEnabled()) return storeLocalPhoto(key, bytes);
   const { error } = await (await bucket()).upload(key, bytes, { contentType: "image/jpeg", upsert: false, cacheControl: "0" });
   if (error) throw fail("Could not save the photo to private storage", 502);
 }
 
 export async function removePhotos(keys) {
   try {
+    if (localGalleryEnabled()) return await removeLocalPhotos(keys);
     const { error } = await (await bucket()).remove(keys);
     if (error) console.error("Gallery cleanup failed for", keys.join(", "));
   } catch {
@@ -62,12 +65,15 @@ export async function removePhotos(keys) {
 
 export async function signPhotos(keys) {
   if (!keys.length) return new Map();
+  if (localGalleryEnabled())
+    return new Map(keys.map((key) => [key, signLocalPhoto(key, galleryUrlLifetime)]));
   const { data, error } = await (await bucket()).createSignedUrls(keys, galleryUrlLifetime);
   if (error || data.some((row) => !row.signedUrl)) throw fail("Could not open photos from private storage", 502);
   return new Map(data.map((row) => [row.path, row.signedUrl]));
 }
 
 export async function signDownload(key, filename) {
+  if (localGalleryEnabled()) return signLocalPhoto(key, galleryUrlLifetime, filename);
   const { data, error } = await (await bucket()).createSignedUrl(key, galleryUrlLifetime, { download: filename });
   if (error || !data?.signedUrl) throw fail("Could not open the photo from private storage", 502);
   return data.signedUrl;
