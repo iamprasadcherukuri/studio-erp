@@ -39,8 +39,15 @@ jobs:
       - run: node backend/scripts/audit-git-secrets.js --tracked-only
       - run: npm test -w backend
       - run: npm run build -w frontend
+      - name: Verify Vercel release routing
+        env:
+          VITE_API_URL: https://erp-release.invalid
+        run: |
+          npm run build:vercel -w frontend
+          node frontend/scripts/verify-vercel-build.js
       - run: node backend/scripts/verify-install.js
       - run: npm run verify:upgrade-all -w backend
+      - run: node backend/scripts/verify-website.js
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/database/install_all.sql
       - run: npm run db:verify-backup -w backend
       - run: npm run verify -w backend

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: studio-management-api
+    name: studio-erp-api
     runtime: node
     plan: free
     buildCommand: npm ci
@@ -10,7 +10,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: FRONTEND_URL
-        value: https://studio-management-sandy.vercel.app
+        sync: false
       - key: TRUST_PROXY_HOPS
         value: "1"
       - key: DATABASE_TARGET

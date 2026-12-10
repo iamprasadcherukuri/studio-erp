@@ -1,8 +1,8 @@
 import React, { useId, useState } from "react";
 import { Plus, Minus } from "lucide-react";
 
-export default function SettingsSection({ title, children }) {
-  const [expanded, setExpanded] = useState(false),
+export default function SettingsSection({ title, description, children, defaultExpanded = false }) {
+  const [expanded, setExpanded] = useState(defaultExpanded),
     id = useId();
   return (
     <section
@@ -12,11 +12,16 @@ export default function SettingsSection({ title, children }) {
         <button
           type="button"
           id={`${id}-heading`}
+          aria-label={title}
+          aria-describedby={description ? `${id}-description` : undefined}
           aria-expanded={expanded}
           aria-controls={`${id}-content`}
           onClick={() => setExpanded((value) => !value)}
         >
-          <span>{title}</span>
+          <span className="settings-section-heading-copy">
+            <span className="settings-section-title">{title}</span>
+            {description && <span id={`${id}-description`} className="settings-section-description">{description}</span>}
+          </span>
           {expanded ? (
             <Minus aria-hidden="true" size={21} />
           ) : (

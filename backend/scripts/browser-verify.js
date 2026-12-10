@@ -286,6 +286,7 @@ try {
   await page.getByRole("button", { name: "Close dialog" }).click();
   await nav("Albums");
   await page.getByRole("button", { name: "Add album" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Close dialog" })).toBeFocused();
   await page.getByRole("combobox", { name: /^Booking/ }).fill("Meera");
   await page.getByRole("option", { name: /Meera Rao/ }).first().click();
   await page.getByLabel("Album type").selectOption("Wedding Album");
@@ -315,21 +316,21 @@ try {
   await nav("Settings");
   const settingsSections = page.locator(".settings-section");
   await expect(settingsSections).toHaveCount(4);
-  for (const name of [
-    "Studio Profile",
-    "Master Management",
-    "Packages",
-    "Staff",
-  ])
+  await expect(
+    page.getByRole("button", { name: "Studio Profile", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Master Management", "Packages", "Staff"])
     await expect(
       page.getByRole("button", { name, exact: true }),
     ).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByLabel("Studio name")).toBeHidden();
+  await expect(page.getByLabel("Studio name")).toBeVisible();
   const profileToggle = page.getByRole("button", {
     name: "Studio Profile",
     exact: true,
   });
   await profileToggle.focus();
+  await profileToggle.press("Enter");
+  await expect(page.getByLabel("Studio name")).toBeHidden();
   await profileToggle.press("Enter");
   await page.getByLabel("Studio name").fill("Blue Hour Studio");
   await profileToggle.click();
@@ -707,6 +708,39 @@ try {
   await expect(
     page.getByRole("button", { name: "Switch to dark mode" }),
   ).toBeVisible();
+  await database.query(
+    `UPDATE "${schema}".studio_settings SET website_enabled=true,online_enquiries_enabled=true,
+     customer_portal_enabled=true,website_content=$1 WHERE id=1`,
+    [{ home: { title: "Studio photography", body: "Portraits and events", images: [] } }],
+  );
+  const { rows: [portalCustomer] } = await database.query(
+    `INSERT INTO "${schema}".customers(name,mobile,email)
+     VALUES('Portal Browser Customer','9999999990','portal-browser@example.test') RETURNING id`,
+  );
+  const { default: bcrypt } = await import("bcryptjs");
+  await database.query(
+    `INSERT INTO "${schema}".customer_portal_accounts(customer_id,email,password_hash) VALUES($1,$2,$3)`,
+    [portalCustomer.id, "portal-browser@example.test", await bcrypt.hash(password, 10)],
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("http://localhost:15173/website");
+  await expect(page.getByRole("heading", { name: "Studio photography" })).toBeVisible();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.getByLabel("Name", { exact: true }).fill("Mobile Visitor");
+  await page.getByLabel("Email", { exact: true }).fill("visitor@example.test");
+  await page.getByLabel("Phone", { exact: true }).fill("9999999980");
+  await page.getByLabel("Tell us about your event").fill("Photography enquiry from the mobile site.");
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(page.getByText("Enquiry received.", { exact: true })).toBeVisible();
+  assert.equal((await database.query(`SELECT id FROM "${schema}".enquiries WHERE name='Mobile Visitor'`)).rowCount, 1);
+  await page.getByRole("link", { name: "Customer login" }).click();
+  await expect(page.getByRole("heading", { name: "Customer sign in", exact: true })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill("portal-browser@example.test");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Welcome, Portal Browser Customer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Support requests" })).toBeVisible();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(errors, [], "Browser runtime errors");
   assert.ok(apiRequests.length > 0);
   assert.ok(
@@ -718,7 +752,7 @@ try {
     "All API requests must reach the API host with exactly one /api prefix",
   );
   console.log(
-    "PASS: existing module forms; invoice issue/PDF download/void; receipt PDF; equipment create/assign/return/maintenance/expense/retire; profile/logout; desktop/mobile; first-login password changes; no runtime errors.",
+    "PASS: existing module forms; invoice and receipt PDFs; equipment lifecycle; profile/logout; desktop/mobile; first-login password changes; mobile public enquiry and customer sign-in; no runtime errors.",
   );
 } catch (error) {
   console.error(error);

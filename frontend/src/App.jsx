@@ -1,4 +1,10 @@
 import Dashboard from "./pages/Dashboard";
+import { Enquiries, WebsiteManagement } from "./pages/Website";
+import Quotations from "./pages/Quotations";
+import { PortalManagement } from "./pages/CustomerPortal";
+import { GalleryManagement } from "./pages/Galleries";
+import { OnlinePaymentManagement } from "./pages/OnlinePayments";
+import { CommunicationsManagement } from "./pages/PortalCommunications";
 import { businessDate as today, displayBusinessDate as date, displayBusinessTimestamp } from "../../shared/business-date.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import CustomerSearchSelect from "./components/CustomerSearchSelect";
@@ -85,6 +91,13 @@ const nav = [
   ["Reports", "/reports", ChartNoAxesCombined],
   ["Users", "/users", ShieldCheck],
   ["Settings", "/settings", Settings],
+  ["Enquiries", "/enquiries", CalendarDays],
+  ["Quotations", "/quotations", CalendarDays],
+  ["Website", "/website-management", Settings],
+  ["Customer Portal", "/customer-portal-management", Settings],
+  ["Photo Galleries", "/gallery-management", Images],
+  ["Online Payments", "/online-payment-management", Settings],
+  ["Portal Communications", "/portal-communications-management", Settings],
 ];
 const labels = {
   dob: "Date of birth",
@@ -867,7 +880,7 @@ export default function App() {
   const allowed = nav.filter(
     ([name]) =>
       isAdmin ||
-      ["Dashboard", "Customers", "Bookings", "Calendar", "Albums"].includes(name),
+      ["Dashboard", "Customers", "Bookings", "Calendar", "Albums", "Enquiries", "Quotations", "Photo Galleries"].includes(name),
   );
   const title =
     nav.find(([, path]) => path === location.pathname)?.[0] || "Dashboard";
@@ -886,9 +899,9 @@ export default function App() {
         </NavLink>
         <nav aria-label="Studio workspace">
           {[
-            ["Studio", ["Dashboard", "Calendar", "Bookings", "Customers", "Albums", "Equipment"]],
+            ["Studio", ["Dashboard", "Calendar", "Enquiries", "Quotations", "Bookings", "Customers", "Albums", "Photo Galleries", "Equipment"]],
             ["Finance", ["Payments", "Invoices", "Expenses", "Reports"]],
-            ["Administration", ["Users", "Settings"]],
+            ["Administration", ["Users", "Settings", "Website", "Customer Portal", "Online Payments", "Portal Communications"]],
           ].map(([label, names]) => {
             const links = names.map((name) => allowed.find(([item]) => item === name)).filter(Boolean);
             if (!links.length) return null;
@@ -974,6 +987,13 @@ export default function App() {
             fallback={<div className="loading">Loading page?</div>}
           >
             <Routes>
+              <Route path="/enquiries" element={<Enquiries />} />
+              <Route path="/quotations" element={<Quotations isAdmin={isAdmin} />} />
+              <Route path="/gallery-management" element={<GalleryManagement isAdmin={isAdmin} />} />
+              {isAdmin && <Route path="/website-management" element={<WebsiteManagement />} />}
+              {isAdmin && <Route path="/customer-portal-management" element={<PortalManagement />} />}
+              {isAdmin && <Route path="/online-payment-management" element={<OnlinePaymentManagement />} />}
+              {isAdmin && <Route path="/portal-communications-management" element={<CommunicationsManagement />} />}
               <Route path="/calendar" element={<EventCalendar user={user} Heading={Heading} ErrorBox={ErrorBox} Modal={Modal} />} />
               <Route path="/" element={<Dashboard user={user} Heading={Heading} Empty={Empty} ErrorBox={ErrorBox} Table={Table} featureUi={featureUi} />} />
               {[
@@ -2075,11 +2095,11 @@ function StudioSettings({ settings, onSave, user }) {
   return (
     <>
       <Heading
-        eyebrow="MAKE YOURSELF AT HOME"
+        eyebrow="STUDIO CONFIGURATION"
         title="Studio settings"
-        subtitle="The details that make this workspace yours."
+        subtitle="Update your studio profile, package list, reusable options and team records."
       />
-      <SettingsSection title="Studio Profile">
+      <SettingsSection title="Studio Profile" description="Studio identity, contact details and receipt branding." defaultExpanded>
         <p className="help-text">
           These details appear on your payment receipts.
         </p>
@@ -2142,10 +2162,10 @@ function StudioSettings({ settings, onSave, user }) {
           </div>
         </form>
       </SettingsSection>
-      <SettingsSection title="Master Management">
+      <SettingsSection title="Master Management" description="Reusable options for bookings, payments and expenses.">
         <MasterManagement ui={{ Modal, ErrorBox }} embedded />
       </SettingsSection>
-      <SettingsSection title="Packages">
+      <SettingsSection title="Packages" description="Maintain package details, pricing and public website visibility.">
         <Records
           kind="packages"
           user={user}
@@ -2154,7 +2174,7 @@ function StudioSettings({ settings, onSave, user }) {
           sectioned
         />
       </SettingsSection>
-      <SettingsSection title="Staff">
+      <SettingsSection title="Staff" description="Manage the studio team records used for booking assignments.">
         <Records
           kind="staff"
           user={user}

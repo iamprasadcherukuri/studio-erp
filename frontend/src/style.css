@@ -1716,10 +1716,24 @@ tbody tr:last-child td {
   text-align: left;
   box-shadow: none;
 }
+.settings-section-heading-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.settings-section-title { line-height: 1.3; }
+.settings-section-description {
+  color: #8290a4;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
 .settings-section.is-expanded .settings-section-heading > button {
   background: #f1f6ff;
   color: #285caa;
 }
+.settings-section.is-expanded .settings-section-description { color: #6c7f9b; }
 .settings-section-heading > button:focus-visible {
   outline: 3px solid #7eafff;
   outline-offset: -4px;
@@ -1770,6 +1784,7 @@ tbody tr:last-child td {
   .settings-section-heading > button {
     padding: 18px;
   }
+  .settings-section-description { max-width: 48ch; }
   .settings-section-content {
     padding: 18px;
   }

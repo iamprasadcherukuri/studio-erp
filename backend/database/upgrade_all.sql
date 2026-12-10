@@ -7,7 +7,7 @@ BEGIN;
 SET LOCAL search_path TO studio,public;
 SELECT pg_advisory_xact_lock(hashtext('studio-migrations:studio'));
 DO $upgrade_all$
-DECLARE required_table TEXT; expected TEXT[]:=ARRAY['001_invoices_equipment','002_payment_reversals','003_receipt_design','004_master_management','005_staff_details','006_customer_title_gender','007_payment_discounts','008_audit_fixes','009_stabilization']; n INTEGER;
+DECLARE required_table TEXT; expected TEXT[]:=ARRAY['001_invoices_equipment','002_payment_reversals','003_receipt_design','004_master_management','005_staff_details','006_customer_title_gender','007_payment_discounts','008_audit_fixes','009_stabilization','010_website_enquiries','011_quotations','012_customer_portal','013_galleries','014_online_payments','015_portal_communications']; n INTEGER;
 BEGIN
  FOREACH required_table IN ARRAY ARRAY['roles','users','customers','event_types','packages','staff','bookings','booking_staff','payments','albums','expenses','audit_logs','studio_settings'] LOOP
   IF to_regclass('studio.'||required_table) IS NULL THEN RAISE EXCEPTION 'Missing base table %. Use install_all.sql only for an empty installation; do not upgrade a partial schema.',required_table; END IF;
@@ -411,6 +411,196 @@ ALTER TABLE payments ALTER COLUMN date SET DEFAULT business_today();
 ALTER TABLE packages ADD COLUMN active boolean NOT NULL DEFAULT true;
 $migration_9$;
  INSERT INTO schema_migrations(version) VALUES('009_stabilization');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='010_website_enquiries') THEN
+ EXECUTE $migration_10$ALTER TABLE studio_settings
+  ADD COLUMN website_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN online_enquiries_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN package_prices_visible boolean NOT NULL DEFAULT false,
+  ADD COLUMN website_content jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE packages ADD COLUMN website_published boolean NOT NULL DEFAULT false;
+
+CREATE TABLE enquiries (
+  id serial PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL,
+  mobile text NOT NULL,
+  event_date date,
+  message text NOT NULL,
+  status text NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Contacted', 'Closed')),
+  source text NOT NULL CHECK (source IN ('Website', 'Staff')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+$migration_10$;
+ INSERT INTO schema_migrations(version) VALUES('010_website_enquiries');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='011_quotations') THEN
+ EXECUTE $migration_11$CREATE TABLE quotations (
+  id serial PRIMARY KEY,
+  enquiry_id integer REFERENCES enquiries(id),
+  customer_id integer NOT NULL REFERENCES customers(id),
+  event_type_id integer NOT NULL REFERENCES event_types(id),
+  package_id integer REFERENCES packages(id),
+  event_date date NOT NULL,
+  location text NOT NULL,
+  total_amount numeric(12,2) NOT NULL CHECK (total_amount >= 0),
+  discount_type text NOT NULL CHECK (discount_type IN ('NONE', 'FIXED', 'PERCENTAGE')),
+  discount_value numeric(12,2) NOT NULL CHECK (discount_value >= 0),
+  agreed_amount numeric(12,2) NOT NULL CHECK (agreed_amount BETWEEN 0 AND total_amount),
+  terms text NOT NULL DEFAULT '',
+  valid_until date NOT NULL,
+  status text NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Issued', 'Approved', 'Declined', 'Converted')),
+  booking_id integer UNIQUE REFERENCES bookings(id),
+  version integer NOT NULL DEFAULT 1 CHECK (version > 0),
+  created_by integer NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((booking_id IS NOT NULL) = (status = 'Converted'))
+);
+CREATE INDEX quotations_customer_id_id_idx ON quotations (customer_id, id DESC);
+CREATE INDEX quotations_enquiry_id_idx ON quotations (enquiry_id) WHERE enquiry_id IS NOT NULL;
+$migration_11$;
+ INSERT INTO schema_migrations(version) VALUES('011_quotations');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='012_customer_portal') THEN
+ EXECUTE $migration_12$ALTER TABLE studio_settings ADD COLUMN customer_portal_enabled boolean NOT NULL DEFAULT false;
+
+CREATE TABLE customer_portal_accounts (
+  customer_id integer PRIMARY KEY REFERENCES customers(id),
+  email text NOT NULL UNIQUE CHECK (email = lower(email)),
+  password_hash text,
+  invitation_hash text UNIQUE,
+  invitation_expires_at timestamptz,
+  active boolean NOT NULL DEFAULT true,
+  password_version integer NOT NULL DEFAULT 0,
+  CHECK ((invitation_hash IS NULL) = (invitation_expires_at IS NULL))
+);
+
+CREATE INDEX bookings_customer_id_id_idx ON bookings(customer_id,id DESC);
+$migration_12$;
+ INSERT INTO schema_migrations(version) VALUES('012_customer_portal');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='013_galleries') THEN
+ EXECUTE $migration_13$ALTER TABLE studio_settings
+  ADD COLUMN photo_downloads_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN photo_selection_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN album_approval_enabled boolean NOT NULL DEFAULT false;
+
+CREATE TABLE photo_galleries (
+  id serial PRIMARY KEY,
+  booking_id integer NOT NULL UNIQUE REFERENCES bookings(id),
+  title text NOT NULL,
+  shared_with integer REFERENCES customers(id),
+  published_at timestamptz,
+  created_by integer NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (published_at IS NULL OR shared_with IS NOT NULL)
+);
+CREATE TABLE gallery_photos (
+  id serial PRIMARY KEY,
+  gallery_id integer NOT NULL REFERENCES photo_galleries(id),
+  storage_key text NOT NULL UNIQUE,
+  thumbnail_key text NOT NULL UNIQUE,
+  filename text NOT NULL,
+  selected boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX gallery_photos_gallery_id_id_idx ON gallery_photos(gallery_id,id);
+ALTER TABLE photo_galleries ADD COLUMN selected_at timestamptz;
+
+CREATE TABLE album_proofs (
+  id serial PRIMARY KEY,
+  album_id integer NOT NULL REFERENCES albums(id),
+  shared_with integer NOT NULL REFERENCES customers(id),
+  storage_key text NOT NULL UNIQUE,
+  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Approved','Changes Requested','Superseded')),
+  feedback text,
+  responded_at timestamptz,
+  created_by integer NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX album_proofs_album_id_id_idx ON album_proofs(album_id,id DESC);
+CREATE UNIQUE INDEX album_proofs_one_pending_idx ON album_proofs(album_id) WHERE status='Pending';
+$migration_13$;
+ INSERT INTO schema_migrations(version) VALUES('013_galleries');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='014_online_payments') THEN
+ EXECUTE $migration_14$ALTER TABLE studio_settings ADD COLUMN online_payments_enabled_by integer REFERENCES users(id);
+
+CREATE TABLE online_payment_links (
+  id uuid PRIMARY KEY,
+  booking_id integer NOT NULL REFERENCES bookings(id),
+  customer_id integer NOT NULL REFERENCES customers(id),
+  created_by integer NOT NULL REFERENCES users(id),
+  amount_paise bigint NOT NULL CHECK (amount_paise BETWEEN 100 AND 999999999999),
+  expires_at timestamptz NOT NULL,
+  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Posted','Review','Refunded')),
+  gateway_link_id text UNIQUE,
+  checkout_url text,
+  gateway_payment_id text UNIQUE,
+  captured_paise bigint,
+  payment_id integer UNIQUE REFERENCES payments(id),
+  review_reason text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((status='Posted') = (payment_id IS NOT NULL))
+);
+CREATE INDEX online_payment_links_booking_idx ON online_payment_links(booking_id,created_at DESC);
+CREATE TABLE online_payment_refunds (
+  gateway_refund_id text PRIMARY KEY,
+  gateway_payment_id text NOT NULL,
+  amount_paise bigint NOT NULL CHECK (amount_paise BETWEEN 1 AND 999999999999),
+  refund_date date NOT NULL,
+  reversal_key uuid UNIQUE NOT NULL,
+  reversal_id integer UNIQUE REFERENCES payment_reversals(id),
+  review_reason text
+);
+CREATE INDEX online_payment_refunds_payment_idx ON online_payment_refunds(gateway_payment_id);
+$migration_14$;
+ INSERT INTO schema_migrations(version) VALUES('014_online_payments');
+END IF;
+IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='015_portal_communications') THEN
+ EXECUTE $migration_15$ALTER TABLE studio_settings ADD COLUMN email_notifications_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN whatsapp_notifications_enabled boolean NOT NULL DEFAULT false,
+  ADD COLUMN customer_registration_enabled boolean NOT NULL DEFAULT true;
+ALTER TABLE customer_portal_accounts ADD COLUMN notify_email boolean NOT NULL DEFAULT false,
+  ADD COLUMN notify_whatsapp_mobile text CHECK (notify_whatsapp_mobile ~ '^[0-9]{10}$');
+
+CREATE TABLE portal_notifications (
+  id serial PRIMARY KEY,
+  customer_id integer NOT NULL REFERENCES customers(id),
+  title text NOT NULL,
+  body text NOT NULL,
+  read_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX portal_notifications_customer_idx ON portal_notifications(customer_id,id DESC);
+
+CREATE TABLE portal_notification_deliveries (
+  notification_id integer NOT NULL REFERENCES portal_notifications(id),
+  channel text NOT NULL CHECK (channel IN ('Email','WhatsApp')),
+  status text NOT NULL DEFAULT 'Queued' CHECK (status IN ('Queued','Sending','Sent','Failed','Skipped')),
+  started_at timestamptz,
+  completed_at timestamptz,
+  provider_id text,
+  PRIMARY KEY(notification_id,channel)
+);
+CREATE INDEX portal_notification_deliveries_queued_idx ON portal_notification_deliveries(notification_id) WHERE status='Queued';
+
+CREATE TABLE customer_support_requests (
+  id serial PRIMARY KEY,
+  customer_id integer NOT NULL REFERENCES customers(id),
+  booking_id integer REFERENCES bookings(id),
+  subject text NOT NULL,
+  message text NOT NULL,
+  response text,
+  resolved_by integer REFERENCES users(id),
+  resolved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((response IS NULL) = (resolved_at IS NULL)),
+  CHECK ((resolved_by IS NULL) = (resolved_at IS NULL))
+);
+CREATE INDEX customer_support_requests_customer_idx ON customer_support_requests(customer_id,id DESC);
+$migration_15$;
+ INSERT INTO schema_migrations(version) VALUES('015_portal_communications');
 END IF;
  IF EXISTS(SELECT 1 FROM pg_constraint WHERE connamespace='studio'::regnamespace AND NOT convalidated) THEN RAISE EXCEPTION 'Unvalidated constraints found; upgrade rolled back'; END IF;
 END;

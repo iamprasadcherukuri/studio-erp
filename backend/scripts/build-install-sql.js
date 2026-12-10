@@ -58,6 +58,9 @@ const stabilization = await readFile(
   new URL("../database/migrations/009_stabilization.up.sql", import.meta.url),
   "utf8",
 );
+const erpMigrations = await Promise.all(migrationVersions.slice(9).map((version) =>
+  readFile(new URL(`../database/migrations/${version}.up.sql`, import.meta.url), "utf8"),
+));
 const sql = `-- Photography Studio: one-run FRESH installation (core + invoices + equipment).
 -- Run the entire file in Supabase SQL Editor or psql against the chosen database.
 -- No passwords, customer data, payment data, demo packages or rollback statements.
@@ -83,6 +86,7 @@ ${customerDetails}
 ${paymentDiscounts}
 ${auditFixes}
 ${stabilization}
+${erpMigrations.join("\n")}
 
 CREATE TABLE schema_migrations(version TEXT PRIMARY KEY,applied_at TIMESTAMPTZ NOT NULL DEFAULT now());
 INSERT INTO schema_migrations(version) VALUES${migrationVersions.map((version) => `('${version}')`).join(",")};

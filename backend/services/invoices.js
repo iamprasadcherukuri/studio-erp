@@ -13,8 +13,10 @@ export const invoiceSelect = `SELECT i.*,i.customer_snapshot->>'name' AS custome
  CASE WHEN i.status='Void' THEN 0 ELSE greatest(i.total_amount-COALESCE(p.paid,0),0) END::numeric(12,2) AS balance_amount,
  CASE WHEN i.status='Void' THEN 'Void' WHEN COALESCE(p.paid,0)>=i.total_amount THEN 'Paid' WHEN i.due_date<business_today() THEN 'Overdue' WHEN COALESCE(p.paid,0)>0 THEN 'Part paid' ELSE 'Unpaid' END AS payment_status
  FROM invoices i LEFT JOIN (SELECT booking_id,sum(amount) AS paid FROM payment_ledger GROUP BY booking_id) p ON p.booking_id=i.booking_id`;
-export async function invoiceDetails(id) {
-  const { rows } = await pool.query(invoiceSelect + " WHERE i.id=$1", [id]);
+export async function invoiceDetails(id, customerId) {
+  const ownInvoice = customerId === undefined ? "" : " AND i.customer_id=$2 AND i.status='Issued'";
+  const params = customerId === undefined ? [id] : [id, customerId];
+  const { rows } = await pool.query(invoiceSelect + " WHERE i.id=$1" + ownInvoice, params);
   if (!rows[0]) throw fail("Invoice not found", 404);
   rows[0].items = (
     await pool.query(
@@ -22,12 +24,14 @@ export async function invoiceDetails(id) {
       [id],
     )
   ).rows;
-  rows[0].history = (
-    await pool.query(
-      "SELECT a.action,a.created_at,u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id WHERE a.entity='invoices' AND a.entity_id=$1 ORDER BY a.id",
-      [id],
-    )
-  ).rows;
+  if (customerId === undefined) {
+    rows[0].history = (
+      await pool.query(
+        "SELECT a.action,a.created_at,u.name AS user_name FROM audit_logs a LEFT JOIN users u ON u.id=a.user_id WHERE a.entity='invoices' AND a.entity_id=$1 ORDER BY a.id",
+        [id],
+      )
+    ).rows;
+  }
   return rows[0];
 }
 export async function createInvoice(data, user) {

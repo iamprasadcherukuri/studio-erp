@@ -7,6 +7,9 @@ export async function databaseReady() {
     "invoices", "invoice_items", "equipment", "equipment_assignments",
     "equipment_maintenance", "payment_reversals", "studio_brand_assets", "receipt_counters",
     "master_entity", "master_entity_value", "schema_migrations", "expense_submission_tombstones",
+    "enquiries", "quotations", "customer_portal_accounts", "photo_galleries", "gallery_photos", "album_proofs",
+    "online_payment_links", "online_payment_refunds",
+    "portal_notifications", "portal_notification_deliveries", "customer_support_requests",
   ];
   const relations = await pool.query({
     text: "SELECT count(*)::int n FROM pg_class WHERE relnamespace=current_schema()::regnamespace AND relkind IN ('r','p') AND relname=ANY($1::text[])",

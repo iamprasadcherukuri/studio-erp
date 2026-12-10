@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { migrationVersions } from "../database/versions.js";
+import { migrate } from "../database/migrate.js";
 const connection = new URL(process.env.DATABASE_URL || "");
 if (
   !["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname) ||
@@ -36,7 +37,7 @@ try {
   const installSql = await readFile(new URL("../database/install_all.sql", import.meta.url), "utf8");
   await c.query(installSql.replace(/\bstudio\b/g, freshSchema));
   const freshCatalog = await catalog(freshSchema);
-  for (const stage of [0, 1, 5, 7, 8]) {
+  for (const stage of [0, 1, 5, 7, 8, 9]) {
     const schema = "studio_upgrade_test_" + randomBytes(6).toString("hex");
     assert.match(schema, /^studio_upgrade_test_[a-f0-9]{12}$/);
     try {
@@ -166,6 +167,81 @@ try {
       await c.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     }
   }
+
+  const erpVersions = migrationVersions.slice(migrationVersions.indexOf("010_website_enquiries"));
+  const guards = {
+    "010_website_enquiries": [
+      "INSERT INTO enquiries(name,email,mobile,message,source) VALUES('Rollback fixture','fixture@example.test','9876543210','Retain this enquiry','Staff')",
+    ],
+    "011_quotations": [
+      `INSERT INTO quotations(customer_id,event_type_id,event_date,location,total_amount,discount_type,
+         discount_value,agreed_amount,valid_until,created_by)
+       SELECT c.id,t.id,CURRENT_DATE,'Rollback fixture',100,'NONE',0,100,CURRENT_DATE,u.id
+       FROM customers c CROSS JOIN event_types t CROSS JOIN users u ORDER BY t.id LIMIT 1`,
+    ],
+    "012_customer_portal": [
+      "INSERT INTO customer_portal_accounts(customer_id,email) SELECT id,'fixture@example.test' FROM customers",
+    ],
+    "013_galleries": [
+      "INSERT INTO photo_galleries(booking_id,title,created_by) SELECT b.id,'Rollback fixture',u.id FROM bookings b CROSS JOIN users u",
+    ],
+    "014_online_payments": [
+      "UPDATE studio_settings SET online_payments_enabled_by=(SELECT id FROM users LIMIT 1)",
+      `INSERT INTO online_payment_links(id,booking_id,customer_id,created_by,amount_paise,expires_at)
+       SELECT $1,b.id,b.customer_id,u.id,100,now() FROM bookings b CROSS JOIN users u`,
+    ],
+    "015_portal_communications": [
+      "UPDATE studio_settings SET customer_registration_enabled=false",
+      "INSERT INTO portal_notifications(customer_id,title,body) SELECT id,'Rollback fixture','Retain this notification' FROM customers",
+    ],
+  };
+  await c.query("SELECT set_config('search_path',$1,false)", [freshSchema + ",public"]);
+  await c.query(
+    `INSERT INTO users(name,email,password_hash,role_id)
+      SELECT 'Rollback fixture','rollback@example.test','unused',id FROM roles WHERE name='admin';
+      INSERT INTO customers(name,mobile) VALUES('Rollback fixture','9876543210');
+      INSERT INTO bookings(customer_id,event_type_id,event_date,location,agreed_amount)
+      SELECT c.id,e.id,CURRENT_DATE,'Rollback fixture',100 FROM customers c CROSS JOIN event_types e ORDER BY e.id LIMIT 1;`,
+  );
+  await c.query(
+    `INSERT INTO payments(booking_id,date,amount,method,idempotency_key,created_by)
+      SELECT b.id,CURRENT_DATE,50,'Cash',$1,u.id FROM bookings b CROSS JOIN users u`, [randomUUID()],
+  );
+  const ledger = async () => (await c.query("SELECT to_jsonb(p) AS payment FROM payments p ORDER BY p.id")).rows;
+  const originalPayments = await ledger();
+  assert.equal(originalPayments.length, 1);
+  await assert.rejects(() => migrate(c, freshSchema, true), /Rollback refused/);
+  for (const version of [...erpVersions].reverse()) {
+    assert.ok(guards[version], "Add rollback fixtures for " + version);
+    const down = await readFile(new URL("../database/migrations/" + version + ".down.sql", import.meta.url), "utf8");
+    for (const fixture of guards[version]) {
+      await c.query("BEGIN");
+      try {
+        await c.query(fixture, fixture.includes("$1") ? [randomUUID()] : []);
+        await assert.rejects(() => c.query(down), /retain|keep this migration/i);
+      } finally {
+        await c.query("ROLLBACK");
+      }
+    }
+    // Exercise only the reviewed ERP down SQL in this disposable fixture.
+    // The existing CLI deliberately refuses rollback when historical receipts exist.
+    await c.query("BEGIN");
+    try {
+      await c.query(down);
+      await c.query("DELETE FROM schema_migrations WHERE version=$1", [version]);
+      await c.query("COMMIT");
+    } catch (error) {
+      await c.query("ROLLBACK");
+      throw error;
+    }
+    assert.deepEqual(await ledger(), originalPayments);
+  }
+  const { rows: versions } = await c.query("SELECT version FROM schema_migrations ORDER BY version");
+  assert.deepEqual(versions.map(({ version }) => version), migrationVersions.slice(0, -erpVersions.length));
+  await migrate(c, freshSchema);
+  assert.deepEqual(await catalog(freshSchema), freshCatalog);
+  assert.deepEqual(await ledger(), originalPayments);
+  console.log("PASS: migrations 010–015 protect feature records, roll back in reverse order when empty, and reapply with legacy payments intact");
 } finally {
   await c.query("ROLLBACK");
   await c.query("DROP SCHEMA IF EXISTS " + freshSchema + " CASCADE");

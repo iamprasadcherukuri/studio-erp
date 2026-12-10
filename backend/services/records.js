@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import Decimal from "decimal.js";
 import { validateRecordMasters } from "./master-values.js";
 import { paymentDiscount } from "./payment-discount.js";
+import { notifyCustomer } from "./portal-notifications.js";
 
 // Existing packages are active by default on databases predating migration 009.
 export const packageIsActive = "coalesce((to_jsonb(p)->>'active')::boolean,true)";
@@ -130,7 +131,7 @@ export async function createBookingWithAdvance(bookingData, advance, user) {
   });
 }
 
-async function writeRecordInTransaction(client, kind, data, user, recordId) {
+export async function writeRecordInTransaction(client, kind, data, user, recordId) {
   const table = definitions[kind].table;
   const { staff_ids, ...values } = data;
   if (kind === "expenses" && !recordId && !data.idempotency_key)
@@ -336,6 +337,17 @@ async function writeRecordInTransaction(client, kind, data, user, recordId) {
       ).rows[0]
     : null;
   if (kind === "albums") {
+    if (previous && (previous.booking_id !== data.booking_id || previous.status !== data.status)) {
+      const { rows: [proof] } = await client.query(
+        `SELECT p.status,s.album_approval_enabled FROM album_proofs p CROSS JOIN studio_settings s
+         WHERE p.album_id=$1 AND s.id=1 ORDER BY p.id DESC LIMIT 1`, [recordId],
+      );
+      if (proof && previous.booking_id !== data.booking_id)
+        throw fail("An album with a published proof cannot be moved to another booking", 409);
+      if (proof?.album_approval_enabled && proof.status !== "Approved"
+        && ["Printing", "Ready for Delivery", "Delivered"].includes(data.status))
+        throw fail("The latest album proof must be approved before printing or delivery", 409);
+    }
     const booking = (
       await client.query(
         "SELECT status FROM bookings WHERE id=$1 FOR SHARE",
@@ -376,7 +388,17 @@ async function writeRecordInTransaction(client, kind, data, user, recordId) {
         [rows[0].id, staffId],
       );
   }
-  if (kind === "payments") await recordReceipt(client, rows[0].id, true);
+  if (kind === "payments") {
+    await recordReceipt(client, rows[0].id, true);
+    const { rows: [booking] } = await client.query("SELECT customer_id FROM bookings WHERE id=$1", [values.booking_id]);
+    await notifyCustomer(client, booking.customer_id, "Payment received", "A receipt is available for booking #" + values.booking_id + ".");
+  }
+  if (kind === "bookings" && !recordId)
+    await notifyCustomer(client, values.customer_id, "Booking confirmed", "View the details for booking #" + rows[0].id + ".");
+  if (kind === "albums" && values.status === "Delivered" && previous?.status !== "Delivered") {
+    const { rows: [booking] } = await client.query("SELECT customer_id FROM bookings WHERE id=$1", [values.booking_id]);
+    await notifyCustomer(client, booking.customer_id, "Album delivered", "Your album has been marked delivered.");
+  }
   await client.query(
     "INSERT INTO audit_logs(user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)",
     [user.id, recordId ? "update" : "create", kind, rows[0].id],

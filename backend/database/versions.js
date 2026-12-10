@@ -8,6 +8,12 @@ export const migrationVersions = [
   "007_payment_discounts",
   "008_audit_fixes",
   "009_stabilization",
+  "010_website_enquiries",
+  "011_quotations",
+  "012_customer_portal",
+  "013_galleries",
+  "014_online_payments",
+  "015_portal_communications",
 ];
 
 
