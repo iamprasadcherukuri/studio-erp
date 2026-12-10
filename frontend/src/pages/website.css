@@ -4,7 +4,7 @@
 .website-header > a { font: 600 1.6rem Georgia, serif; }
 .website-header nav { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; }
 .website-hero { position: relative; display: grid; align-items: end; min-height: clamp(27rem, 72vh, 52rem); background: #292820; color: #fff9ee; isolation: isolate; }
-.website-hero-image { position: absolute; inset: 0; background-image: var(--website-hero-image); background-position: center; background-size: cover; z-index: 0; }
+.website-hero-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: 0; }
 .website-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, #17150fe8); z-index: 1; }
 .website-hero > div:not(.website-hero-image) { position: relative; z-index: 2; padding: clamp(2rem, 8vw, 8rem); }
 .website-hero h1 { max-width: 14ch; font: 400 clamp(3rem, 9vw, 8rem)/.95 Georgia, serif; overflow-wrap: anywhere; }
@@ -57,7 +57,7 @@
 .studio-public .website-header nav a[href="/customer"] { padding: .7rem 1rem; border: 1px solid #b7a879; border-radius: 999px; color: #f5e8c5; }
 .studio-public .website-header nav a[href="/customer"]:hover { background: #d1b66d; color: #171511; text-decoration: none; }
 .studio-public .website-hero { align-items: center; min-height: clamp(32rem, 76svh, 52rem); }
-.studio-public .website-hero-image { background-position: center 45%; }
+.studio-public .website-hero-image { object-position: center 45%; }
 .studio-public .website-hero::after { background: linear-gradient(90deg, #100f0eed 0%, #100f0eb8 46%, #100f0e20 100%); }
 .studio-public .website-hero > div:not(.website-hero-image) { width: min(100%, 90rem); margin-inline: auto; padding: clamp(2rem, 7vw, 7rem); }
 .studio-public .website-hero h1 { max-width: 13ch; font-size: clamp(3rem, 6.2vw, 6.4rem); }
@@ -220,7 +220,7 @@
   .studio-public .website-header nav a { min-height: 2rem; padding-inline: .3rem; }
   .studio-public .website-header nav a[href="/customer"] { padding-inline: .65rem; }
   .studio-public .website-hero > div:not(.website-hero-image) { padding: 2.25rem 1.25rem; }
-  .studio-public .website-hero-image { background-position: 59% center; }
+  .studio-public .website-hero-image { object-position: 59% center; }
   .studio-public .website-hero::after { background: linear-gradient(0deg, #1a1b14ef, #1a1b1448 85%); }
   .studio-public .website-hero { align-items: end; }
   .public-section-heading, .studio-public #enquiry .website-form { grid-template-columns: minmax(0,1fr); }

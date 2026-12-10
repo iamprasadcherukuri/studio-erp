@@ -58,9 +58,6 @@ export function PublicWebsite() {
   const { content, studio, packages, online_enquiries_enabled: canEnquire } = data;
   const brand = content.brand_name || studio.name;
   const hasContact = Boolean(studio.address || studio.phone || studio.email || content.whatsapp);
-  const heroStyle = content.home?.images?.[0]
-    ? { "--website-hero-image": `url("${new URL(content.home.images[0], window.location.href).href}")` }
-    : undefined;
   const visible = Object.entries(sections).filter(([key]) => key !== "home" &&
     (content[key] || (key === "contact" && hasContact) || (key === "packages" && packages.length > 0) || (key === "enquiry" && canEnquire)) &&
     (key !== "gallery" || data.customer_portal_enabled));
@@ -73,9 +70,9 @@ export function PublicWebsite() {
         {data.customer_portal_enabled && <Link to="/customer">Customer login</Link>}
       </nav>
     </header>
-    <section id="home" className="website-hero" aria-labelledby="website-title" style={heroStyle}>
-      {hero && <div className="website-hero-image" aria-hidden="true" />}
-      <div id="main-content"><p className="public-eyebrow">Saranya Events &amp; Photography</p><h1 id="website-title">{content.home?.title || brand}</h1><p>{content.home?.body}</p>
+    <section id="home" className="website-hero" aria-labelledby="website-title">
+      {hero && <img className="website-hero-image" src={hero} alt="" aria-hidden="true" fetchPriority="high" referrerPolicy="no-referrer" />}
+      <div id="main-content"><p className="public-eyebrow">{brand}</p><h1 id="website-title">{content.home?.title || brand}</h1><p>{content.home?.body}</p>
         <div className="website-hero-actions">
           {canEnquire && <a className="website-button" href="#enquiry">Book a shoot</a>}
           {content.portfolio?.images?.length > 0 && <a className="website-button website-button-secondary" href="#portfolio">View portfolio</a>}
